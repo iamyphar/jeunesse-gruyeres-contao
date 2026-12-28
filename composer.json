@@ -13,7 +13,7 @@
         "contao/news-bundle": "^4.13",
         "contao/newsletter-bundle": "^4.13",
         "terminal42/notification_center": "~1.6.18",
-        "terminal42/contao-leads": "^1.4.33",
+        "terminal42/contao-leads": "^3.0",
         "sprain/swiss-qr-bill": "^3.3",
         "fpdf/fpdf": "^1.90"
     },

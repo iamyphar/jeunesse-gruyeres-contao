@@ -1,11 +1,5 @@
 <?php
 
-/**
- * Role: Calculate registration prices and build payment instructions.
- * Author: Copilot
- * Date: 2026-12-28
- */
-
 declare(strict_types=1);
 
 namespace App\BaladeGourmande;
@@ -19,30 +13,28 @@ use UnexpectedValueException;
  */
 final class RegistrationPaymentService
 {
-    private const PLACEHOLDER = 'A_DEFINIR';
-    private const CURRENCY = 'CHF';
-    private const MINIMUM_FIELD_COUNT = 0;
-    private const MINIMUM_REGISTRATION_COUNT = 1;
-    private const AMOUNT_DECIMAL_PLACES = 2;
-    private const ADULTS_TOKEN = 'form_bg_adults';
-    private const CHILDREN_TOKEN = 'form_bg_children';
-    private const FIRST_NAME_TOKEN = 'form_bg_firstname';
-    private const LAST_NAME_TOKEN = 'form_bg_lastname';
-    private const EMAIL_TOKEN = 'form_bg_email';
-    private const PHONE_TOKEN = 'form_bg_phone';
-    private const PAYMENT_METHOD_TOKEN = 'form_bg_payment_method';
-    private const SLOT_TOKEN = 'form_bg_slot';
-    private const PAYMENT_METHOD_TWINT = 'twint';
-    private const PAYMENT_METHOD_BANK_TRANSFER = 'bank_transfer';
-    private const PAYMENT_METHOD_TWINT_LABEL = 'Twint';
-    private const PAYMENT_METHOD_BANK_TRANSFER_LABEL = 'Bulletin de versement';
+    private const string PLACEHOLDER = 'A_DEFINIR';
+    private const string CURRENCY = 'CHF';
+    private const int MINIMUM_FIELD_COUNT = 0;
+    private const int MINIMUM_REGISTRATION_COUNT = 1;
+    private const int AMOUNT_DECIMAL_PLACES = 2;
+    private const string ADULTS_TOKEN = 'form_bg_adults';
+    private const string CHILDREN_TOKEN = 'form_bg_children';
+    private const string FIRST_NAME_TOKEN = 'form_bg_firstname';
+    private const string LAST_NAME_TOKEN = 'form_bg_lastname';
+    private const string EMAIL_TOKEN = 'form_bg_email';
+    private const string PHONE_TOKEN = 'form_bg_phone';
+    private const string PAYMENT_METHOD_TOKEN = 'form_bg_payment_method';
+    private const string SLOT_TOKEN = 'form_bg_slot';
+    private const string PAYMENT_METHOD_TWINT = 'twint';
+    private const string PAYMENT_METHOD_BANK_TRANSFER = 'bank_transfer';
 
     /**
      * Creates the payment service.
      *
      * @param ParameterBagInterface $parameters Container parameters.
      */
-    public function __construct(private ParameterBagInterface $parameters)
+    public function __construct(private readonly ParameterBagInterface $parameters)
     {
     }
 
@@ -132,14 +124,12 @@ final class RegistrationPaymentService
         $childPrice = $this->formatAmount(
             $this->getIntegerParameter('balade_gourmande.price_child_chf')
         );
-        $senderEmail = $this->getParameterString('balade_gourmande.sender_email');
-        $youthEmail = $this->getParameterString('balade_gourmande.youth_email');
+        $youthEmail = $this->getParameterString('balade_gourmande.email');
 
         return [
             'form_payment_total' => $amount,
             'form_payment_message' => $message,
             'form_payment_instructions' => $this->buildPaymentInstructions($amount, $message, $paymentMethod),
-            'form_sender_email' => $senderEmail,
             'form_youth_email' => $youthEmail,
             'form_firstname' => $this->escapeHtml($this->getRequiredToken($tokens, self::FIRST_NAME_TOKEN)),
             'form_lastname' => $this->escapeHtml($this->getRequiredToken($tokens, self::LAST_NAME_TOKEN)),
@@ -190,7 +180,7 @@ final class RegistrationPaymentService
         }
 
         return sprintf(
-            "Le bulletin QR est joint si sa génération a abouti.\n"
+            "Le bulletin QR est joint.\n"
                 . "Virement bancaire :\nIBAN : %s\nBénéficiaire : %s\nMontant : %s\nMessage : %s\n%s",
             $this->getParameterString('balade_gourmande.payee_iban'),
             $this->getParameterString('balade_gourmande.payee_name'),
@@ -280,15 +270,11 @@ final class RegistrationPaymentService
     {
         $paymentMethod = $this->getRequiredToken($tokens, self::PAYMENT_METHOD_TOKEN);
 
-        if (in_array($paymentMethod, [self::PAYMENT_METHOD_TWINT, self::PAYMENT_METHOD_TWINT_LABEL], true)) {
+        if ($paymentMethod === self::PAYMENT_METHOD_TWINT) {
             return self::PAYMENT_METHOD_TWINT;
         }
 
-        if (in_array(
-            $paymentMethod,
-            [self::PAYMENT_METHOD_BANK_TRANSFER, self::PAYMENT_METHOD_BANK_TRANSFER_LABEL],
-            true
-        )) {
+        if ($paymentMethod === self::PAYMENT_METHOD_BANK_TRANSFER) {
             return self::PAYMENT_METHOD_BANK_TRANSFER;
         }
 

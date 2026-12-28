@@ -1,11 +1,5 @@
 <?php
 
-/**
- * Role: Register custom HTML and text tokens for the registration e-mails.
- * Author: Copilot
- * Date: 2026-12-28
- */
-
 $registrationTokens = [
     'total_amount',
     'twint_instructions',
@@ -15,7 +9,6 @@ $registrationTokens = [
     'contact_email',
     'price_adult',
     'price_child',
-    'payment_pdf_available',
 ];
 
 foreach (['email_text', 'email_html'] as $messageField) {

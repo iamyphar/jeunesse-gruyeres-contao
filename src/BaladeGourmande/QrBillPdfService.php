@@ -1,11 +1,5 @@
 <?php
 
-/**
- * Role: Generate temporary Swiss QR-bill PDFs for registration emails.
- * Author: Copilot
- * Date: 2026-12-28
- */
-
 declare(strict_types=1);
 
 namespace App\BaladeGourmande;

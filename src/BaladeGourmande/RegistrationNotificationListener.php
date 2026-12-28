@@ -1,11 +1,5 @@
 <?php
 
-/**
- * Role: Validate participant counts and enrich Notification Center emails.
- * Author: Copilot
- * Date: 2026-12-28
- */
-
 declare(strict_types=1);
 
 namespace App\BaladeGourmande;
@@ -24,12 +18,11 @@ use Psr\Log\LoggerInterface;
  */
 final class RegistrationNotificationListener
 {
-    private const ADULTS_FIELD = 'bg_adults';
-    private const CHILDREN_FIELD = 'bg_children';
-    private const ADULTS_TOKEN = 'form_bg_adults';
-    private const CHILDREN_TOKEN = 'form_bg_children';
-    private const QR_BILL_TOKEN = 'form_qr_bill_pdf';
-    private const PDF_AVAILABLE_TOKEN = 'payment_pdf_available';
+    private const string ADULTS_FIELD = 'bg_adults';
+    private const string CHILDREN_FIELD = 'bg_children';
+    private const string ADULTS_TOKEN = 'form_bg_adults';
+    private const string CHILDREN_TOKEN = 'form_bg_children';
+    private const string QR_BILL_TOKEN = 'form_qr_bill_pdf';
 
     /**
      * Creates the hook listener.
@@ -108,7 +101,6 @@ final class RegistrationNotificationListener
 
         $pdfPath = $this->qrBillPdfService->createQrBillPdf($tokens);
         $tokens[self::QR_BILL_TOKEN] = $pdfPath ?? '';
-        $tokens[self::PDF_AVAILABLE_TOKEN] = $pdfPath !== null;
 
         return true;
     }
