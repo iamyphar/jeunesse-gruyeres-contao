@@ -2,28 +2,33 @@
 
 # Déploiement - Balade gourmande
 
-## État et prérequis
+## Prérequis avant déploiement
 
-Les paquets sont verrouillés pour la branche Contao 4.13 :
+1. Mettre à jour le site sur la dernière version de maintenance disponible de la branche Contao 4.13 avant
+   d’installer les extensions.
+2. Confirmer que PHP en production est en version 8.0 ou supérieure (prérequis de Swiss QR Bill 3.3).
+3. Sauvegarder la base de données et les fichiers du site; conserver ces sauvegardes jusqu’à la fin des tests.
+4. Conserver le `composer.lock` de l’hébergeur. Ne pas copier le verrou local, résolu avec Contao 4.13.58.
 
-| Paquet | Version verrouillée | Compatibilité pertinente |
+## Paquets et compatibilité
+
+Contraintes à résoudre sur l’installation Cobalt :
+
+| Paquet | Contrainte | Compatibilité pertinente |
 |---|---:|---|
-| `terminal42/notification_center` | `1.6.18` | Contao `~4.4`, PHP `^7.0 || ^8.0` |
-| `terminal42/contao-leads` | `1.4.33` | Contao `^4.1`, PHP `^7.0 || ^8.0` |
-| `sprain/swiss-qr-bill` | `3.3` | PHP `^8.0.0 || ^8.1.0` |
-| `fpdf/fpdf` | `1.90.0` | Requis par la sortie PDF de Swiss QR Bill |
+| `terminal42/notification_center` | `^1.6` | Notification Center 1.6, hook `sendNotificationMessage` |
+| `terminal42/contao-leads` | `^1.4` | Extension Leads pour Contao 4 |
+| `sprain/swiss-qr-bill` | `^3.3` | PHP 8.0 ou supérieur |
+| `fpdf/fpdf` | `^1.90` | Moteur PDF requis par la sortie FPDF de Swiss QR Bill |
 
-Aucun de ces paquets ne requiert PHP 8.3 spécifiquement. Swiss QR Bill requiert toutefois PHP 8.0 ou supérieur; la
-version PHP de production doit donc être confirmée auprès de Cobalt avant le déploiement. La version locale du cœur
-Contao est 4.13.58. Les bundles Contao du verrou exigent cette même version; `composer why-not
-contao/core-bundle 4.13.15` signale aussi des versions incompatibles de `league/flysystem-bundle` et `psr/log`.
-Ne pas tenter de rétrograder uniquement le cœur à 4.13.15. Cobalt doit préparer le serveur sur la branche 4.13
-compatible avec le `composer.lock` livré.
+Résolutions locales de référence : Notification Center `1.6.18`, Leads `1.4.33`, Swiss QR Bill `3.3` et FPDF
+`1.90.0`. Ne pas transférer ces versions verrouillées ni le `composer.lock` local. Le verrou local vise Contao
+4.13.58; les dépendances `league/flysystem-bundle` et `psr/log` empêchent de le réutiliser avec le site Cobalt en
+4.13.15. Ne pas forcer une mise à niveau ou rétrogradation. Laisser Composer résoudre les contraintes ci-dessus
+avec le verrou existant de l’hébergeur; si Composer signale un conflit, arrêter et transmettre l’erreur à Cobalt.
 
-Notification Center 1.6 utilise le hook Contao `sendNotificationMessage`. Le paquet autorise déjà les tokens
-`form_*` pour le texte, les destinataires et les pièces jointes. Le code fournit donc les tokens personnalisés
-`form_payment_total`, `form_payment_message`, `form_payment_instructions`, `form_sender_email`,
-`form_youth_email` et `form_qr_bill_pdf` par ce hook documenté.
+Notification Center 1.6 utilise le hook Contao `sendNotificationMessage`. Le code ajoute les tokens de paiement,
+les adresses et les alias compatibles avec le modèle HTML de l’e-mail participant.
 
 Les paramètres de paiement sont dans `config/config.yaml`. Les valeurs `A_DEFINIR` doivent être remplacées avant
 la mise en service. Tant que l’IBAN ou une donnée obligatoire du bénéficiaire est factice, le bulletin PDF n’est
@@ -36,7 +41,7 @@ Dans `config/config.yaml`, renseigner les valeurs réelles :
 | Paramètre | Valeur actuelle | À renseigner |
 |---|---:|---|
 | `balade_gourmande.price_adult_chf` | `75` | Tarif adulte en CHF |
-| `balade_gourmande.price_child_chf` | `50` | Tarif pour les moins de 16 ans en CHF |
+| `balade_gourmande.price_child_chf` | `50` (test local, à confirmer) | Tarif pour les moins de 16 ans en CHF; confirmer avant activation |
 | `balade_gourmande.child_age_limit` | `16` | Âge limite enfant |
 | `balade_gourmande.max_participants` | `15` | Maximum total adultes + enfants |
 | `balade_gourmande.payee_iban` | `A_DEFINIR` | IBAN régulier du bénéficiaire |
@@ -54,22 +59,21 @@ Le bulletin est généré sans référence structurée (`NON`) et contient le te
 `Balade gourmande - Nom Prénom - créneau`. Fournir un IBAN régulier; un QR-IBAN nécessiterait une référence QR et
 une procédure différente.
 
-Une fois la version PHP de production connue, la fixer dans le projet avant la résolution finale :
+Exécuter la commande Composer dans le projet Cobalt, après sauvegardes et confirmation de la version PHP :
 
 ```sh
-composer config platform.php <version-php-production>
-composer update --lock
+composer require 'terminal42/notification_center:^1.6' 'terminal42/contao-leads:^1.4' 'sprain/swiss-qr-bill:^3.3' 'fpdf/fpdf:^1.90' --with-dependencies
 composer check-platform-reqs
 ```
 
-Ne pas ignorer un conflit de plateforme. Vérifier le `composer.json` et le `composer.lock` produits et les livrer
-ensemble.
+Ne pas utiliser `--ignore-platform-reqs`. Cette commande met à jour le `composer.json` et le `composer.lock` de
+Cobalt. Vérifier ces deux fichiers sur le serveur; ils restent propres à l’installation Cobalt et ne doivent pas
+être remplacés par leurs versions locales.
 
 ## Configuration backend Contao
 
-Les formulaires et notifications Contao sont enregistrés en base de données, pas dans Git. Ils n’ont pas pu être
-créés dans l’environnement local de développement, car l’accès à la base locale échoue (`root@localhost` refusé).
-Effectuer les étapes suivantes dans le backend de l’instance qui contient la base cible.
+Les formulaires et notifications Contao sont enregistrés en base de données, pas dans Git. Effectuer les étapes
+suivantes dans le backend de l’instance cible après installation des paquets et déploiement des fichiers.
 
 ### 1. Page de confirmation
 
@@ -91,8 +95,8 @@ exactement les noms techniques indiqués :
 | Champ e-mail | `bg_email` | Libellé « E-mail », obligatoire, validation e-mail |
 | Menu déroulant | `bg_payment_method` | Obligatoire; valeurs `twint` / « Twint » et `bank_transfer` / « Bulletin de versement » |
 | Menu déroulant | `bg_slot` | Obligatoire; valeurs et libellés `10:30`, `10:45`, `11:00`, `11:15`, `11:30`, `11:45`, `12:00`, `12:15`, `12:30` |
-| Menu déroulant | `bg_adults` | Facultatif, option vide au départ, valeurs `0` à `15`; placer avant le champ enfants |
-| Menu déroulant | `bg_children` | Facultatif, option vide au départ, valeurs `0` à `15`; libellé « Enfants de moins de 16 ans »; placer après le champ adultes |
+| Menu déroulant | `bg_adults` | Obligatoire, valeurs `0` à `15`, valeur initiale `0`; placer avant le champ enfants |
+| Menu déroulant | `bg_children` | Obligatoire, valeurs `0` à `15`, valeur initiale `0`; libellé « Enfants de moins de 16 ans »; placer après le champ adultes |
 | Zone de texte | `bg_comments` | Libellé « Commentaires », facultatif |
 | Case à cocher | `bg_privacy` | Obligatoire; consentement explicite à la protection des données |
 | Captcha | — | Ajouter le champ Captcha Contao |
@@ -100,13 +104,19 @@ exactement les noms techniques indiqués :
 Ajouter avant `bg_privacy` un champ d’explication avec le lien vers la notice de confidentialité. Remplacer son lien
 factice par l’URL fournie par la Jeunesse.
 
-Les champs adultes et enfants sont sélectionnés séparément et restent facultatifs individuellement : la validation
-commune refuse un total inférieur à 1 ou supérieur à 15. Le choix de créneau peut être désactivé manuellement en
-retirant son option du champ `bg_slot`.
+Chaque menu de participants propose `0`, de sorte qu’une catégorie vide est représentée explicitement par zéro.
+La validation commune refuse un total inférieur à 1 ou supérieur à 15. Le choix de créneau peut être désactivé
+manuellement en retirant son option du champ `bg_slot`.
 
 Dans les réglages de soumission du formulaire, sélectionner la page « Inscription reçue », choisir la notification
 Notification Center décrite ci-dessous et désactiver l’envoi e-mail natif si celui-ci est activé, afin d’éviter des
 doubles messages.
+
+### 2.1 Page publique
+
+Dans **Pages du site**, créer et publier « Inscription Balade gourmande » sous la page racine. Dans un article de
+cette page, ajouter un élément de contenu **Formulaire** et sélectionner « Inscription Balade gourmande ». Note
+l’URL publique pour effectuer l’inscription de vérification.
 
 ### 3. Leads et export CSV
 
@@ -139,8 +149,9 @@ Ajouter deux messages publiés, chacun avec la passerelle E-mail et la langue `f
 | Adresse d’expédition | `##form_sender_email##` |
 | Sujet | `Inscription Balade gourmande - ##form_bg_slot##` |
 | Pièces jointes via tokens | `##form_qr_bill_pdf##` |
+| Format | Texte et HTML |
 
-Exemple de corps texte :
+Corps texte de secours :
 
 ```text
 Bonjour ##form_bg_firstname##,
@@ -156,6 +167,20 @@ Un courriel de confirmation définitif suivra à réception du paiement.
 Vérifiez également votre dossier de courriers indésirables.
 ```
 
+Le corps HTML peut utiliser le modèle fourni par la Jeunesse. Notification Center 1.6 traite les conditions
+Contao `{if ...}{else}{endif}`. Le code fournit les alias `form_firstname`, `form_slot`, `form_adults`,
+`form_children` et `form_payment_method`, ainsi que les tokens `total_amount`, `twint_instructions`,
+`payment_iban`, `payment_beneficiary`, `payment_message`, `contact_email`, `price_adult` et `price_child`.
+`payment_pdf_available` vaut vrai si le PDF a été créé et attaché. Dans le modèle HTML :
+
+1. Utiliser `{if form_payment_method=="twint"}` et `{if form_payment_method=="bank_transfer"}` pour afficher le
+   bloc de paiement correspondant. `##twint_instructions##` fournit le lien Twint configuré ou le montant à saisir.
+2. Le modèle HTML local conserve le texte « bulletin QR joint » même si sa génération échoue, conformément au choix
+   de la Jeunesse. Dans ce cas, le message texte conserve l’IBAN, le montant et la référence, mais le HTML peut
+   laisser croire qu’un PDF est joint. Ce point doit être accepté ou corrigé avant la mise en service.
+3. Remplacer les tarifs écrits en dur par `##price_adult##` et `##price_child##`.
+4. Les tokens de champ Contao gardent leur nom complet, par exemple `##form_bg_comments##`.
+
 **Message à la Jeunesse**
 
 | Champ | Valeur |
@@ -165,13 +190,16 @@ Vérifiez également votre dossier de courriers indésirables.
 | Sujet | `Nouvelle inscription Balade gourmande - ##form_bg_lastname## ##form_bg_firstname##` |
 | Pièces jointes via tokens | Laisser vide |
 
-Corps texte conseillé : nom, prénom, téléphone, e-mail, mode de paiement, créneau, adultes, enfants, commentaires,
-consentement, `##form_payment_total##` et `##form_payment_message##`. Le champ message de paiement vaut
+Corps texte et HTML : nom, prénom, téléphone (`##form_bg_phone##`), e-mail (`##form_bg_email##`), mode de paiement,
+créneau, adultes, enfants, commentaires, `##form_payment_total##` et `##form_payment_message##`. Le consentement
+est conservé dans Leads mais n’est pas envoyé à la Jeunesse, conformément au choix fait pour le message interne.
+Le champ message de paiement vaut
 `Balade gourmande - Nom Prénom - créneau`.
 
 Les tokens de paiement et d’adresse sont ajoutés avant l’envoi par le hook `sendNotificationMessage` de
 Notification Center 1.6.18. La pièce jointe est le chemin `form_qr_bill_pdf`; renseigner ce token uniquement sur le
-message participant.
+message participant. Vérifier que le destinataire du message Jeunesse est bien `##form_youth_email##` et que son
+corps contient téléphone, e-mail, commentaires et `##form_payment_message##`.
 
 ## Mail local et tests
 
@@ -179,72 +207,125 @@ Mailpit local est configuré par `MAILER_DSN=smtp://127.0.0.1:1025` dans `.env.l
 Le conteneur `jeunesse-gruyeres-mailpit` expose l’interface sur <http://127.0.0.1:8025>; aucun
 `docker-compose.yml` n’est nécessaire. En production, utiliser le DSN SMTP fourni par Cobalt, pas Mailpit.
 
-Résultats de tests locaux réalisés :
+Tests de bout en bout effectués sur `http://jeunesse-gruyeres.localhost/accueil`, avec Mailpit local. Le tarif enfant
+était configuré à 50 CHF pour ces tests et reste à confirmer :
 
 | Cas | Résultat |
 |---|---|
-| 1 adulte | 75 CHF |
-| 2 adultes | 150 CHF |
-| 10 adultes | 750 CHF |
-| 1 adulte + 2 enfants | 175 CHF |
-| Total 1 à 15 personnes | Accepté |
-| Total 0 ou supérieur à 15 | Refusé par validation |
-| PDF avec données de test valides | Généré, pièce jointe reconnue comme PDF |
-| IBAN `A_DEFINIR` | PDF refusé, erreur journalisée, texte de paiement conservé |
-| SMTP Mailpit | Messages participant et Jeunesse reçus; PDF présent sur le participant |
+| 1 adulte, 0 enfant | Leads et deux e-mails; 75 CHF; PDF ouvert, QR décodé avec montant et message corrects |
+| 2 adultes, 1 enfant | Leads avec les 10 champs, dont `bg_privacy`; deux e-mails; 200 CHF; PDF/QR vérifiés |
+| 15 adultes, 0 enfant | Accepté; deux e-mails; 1’125 CHF; PDF/QR vérifiés |
+| 15 adultes, 1 enfant | Refusé; aucun nouveau lead ni e-mail; journal `Inscription refusée`; message prévu : total entre 1 et 15 |
+| IBAN volontairement invalide | Lead créé, deux e-mails envoyés sans PDF; IBAN, montant et référence présents dans le texte participant; exception `InvalidQrBillDataException` journalisée |
+| Calculs isolés, 1 / 2 / 10 adultes | 75 / 150 / 750 CHF |
 
-L’envoi réel depuis le formulaire Notification Center n’a pas pu être essayé tant que la base locale est inaccessible
-et que les enregistrements backend ne sont pas créés. Après configuration, faire une inscription test, vérifier les
-deux messages dans Mailpit, l’unique pièce jointe PDF du participant et le texte du message de paiement.
+Le parcours Twint et l’export CSV n’ont pas été rejoués dans cette série. En cas d’échec PDF, le texte de secours et
+les logs ont été vérifiés; le HTML local affiche toutefois encore « bulletin QR joint » sans condition.
 
 ## Déploiement chez Cobalt
 
-1. Confirmer la version PHP de production et l’alignement du site sur la branche Contao 4.13 correspondant au
-   `composer.lock` livré.
-2. Renseigner les paramètres réels dans `config/config.yaml`; remplacer chaque `A_DEFINIR`.
-3. Copier les fichiers suivis par Git et fournir ensemble `composer.json` et `composer.lock`. Ne pas copier `vendor/`
-   depuis le poste local.
-4. Depuis la racine du projet, après sauvegarde de la base et des fichiers :
+Les étapes ci-dessous s’exécutent depuis le serveur Cobalt. Remplacer les chemins et noms entre chevrons par les
+valeurs de l’hébergement; ne jamais remplacer le verrou Composer de Cobalt par le verrou local.
+
+1. Confirmer la branche Contao 4.13 à jour et PHP 8.0 ou supérieur. Se placer dans la racine du projet et créer
+   les sauvegardes :
 
 ```sh
-composer install --no-dev --no-interaction --optimize-autoloader
+cd <racine-du-projet-contao>
+mysqldump --single-transaction --routines --triggers --user=<utilisateur-bdd> --password <base-de-donnees> > <repertoire-sauvegarde>/jeunesse-avant.sql
+tar -czf <repertoire-sauvegarde>/jeunesse-fichiers-avant.tar.gz --exclude=vendor -C <repertoire-parent> <nom-du-projet>
+```
+
+La commande `mysqldump` demande le mot de passe de manière interactive. Vérifier que les deux fichiers de
+sauvegarde existent et ne sont pas vides.
+
+2. Depuis le clone Git de livraison, copier uniquement les fichiers applicatifs listés ci-dessous, sans `vendor/`,
+   `composer.json` ni `composer.lock` :
+
+```sh
+cp -a <repertoire-livraison>/src/BaladeGourmande src/
+mkdir -p src/Resources/contao/config
+cp <repertoire-livraison>/src/Resources/contao/config/config.php src/Resources/contao/config/config.php
+cp <repertoire-livraison>/config/config.yaml config/config.yaml
+```
+
+Ne pas faire de `git pull` dans la racine du projet Cobalt : actualiser le clone de livraison séparé, puis copier
+uniquement les chemins ci-dessus. Ne pas remplacer le `composer.json` de l’hébergeur; ajouter les dépendances avec
+Composer à l’étape suivante. Ne pas copier `.env.local` ni le `composer.lock` du clone.
+
+3. Renseigner dans `config/config.yaml` les valeurs listées dans « Configuration des paramètres », puis résoudre les
+   dépendances sur l’installation Cobalt :
+
+```sh
+composer require 'terminal42/notification_center:^1.6' 'terminal42/contao-leads:^1.4' 'sprain/swiss-qr-bill:^3.3' 'fpdf/fpdf:^1.90' --with-dependencies
+composer check-platform-reqs
+```
+
+Si Composer échoue ou propose de retirer/mettre à niveau le cœur Contao, arrêter le déploiement et transmettre
+l’erreur à Cobalt. Ne pas forcer la résolution.
+
+4. Préparer Contao et examiner les migrations avant de les appliquer :
+
+```sh
 php vendor/bin/contao-setup
+php vendor/bin/contao-console contao:migrate --dry-run
+```
+
+Si le résultat annonce des suppressions de tables ou de colonnes, ne pas ajouter `--with-deletes` sans approbation
+explicite de Cobalt et vérification de la sauvegarde. Sinon, exécuter :
+
+```sh
 php vendor/bin/contao-console contao:migrate --no-interaction
 php vendor/bin/contao-console cache:clear --env=prod
 ```
 
-5. Dans le backend, réaliser les étapes formulaire, Leads et notifications ci-dessus, puis vérifier un envoi test et
-   une exportation CSV.
+5. Dans le backend, réaliser toutes les étapes de « Configuration backend Contao », y compris la page publique,
+   Leads, les messages participant/Jeunesse et leur liaison au formulaire. Remplacer les paramètres temporaires
+   avant d’activer l’inscription.
 
-Le rendu QR en PNG nécessite `ext-gd`; vérifier sa présence chez Cobalt. Sur PHP 8.3, la version 3.3 de Swiss QR
-Bill émet des dépréciations PHP provenant de `utf8_decode()` dans son rendu FPDF; le PDF reste généré, mais ces
-avertissements peuvent apparaître dans les journaux de développement.
+6. Vérifier après déploiement :
+   - les versions installées par `composer show terminal42/notification_center terminal42/contao-leads sprain/swiss-qr-bill fpdf/fpdf`;
+   - la page publique, le Captcha, les champs et la redirection vers « Inscription reçue »;
+   - une inscription test : entrée Leads complète, deux e-mails au bon destinataire, montant et message corrects,
+     pièce jointe PDF lisible et QR vérifié;
+   - un export CSV avec en-têtes et les champs attendus;
+   - l’absence d’erreur de génération PDF dans les logs Contao.
 
-## Retour arrière
+Le rendu QR en PNG nécessite `ext-gd`; vérifier sa présence chez Cobalt. Sur PHP 8.3, Swiss QR Bill 3.3 peut
+émettre des dépréciations PHP provenant de `utf8_decode()` dans son rendu FPDF; vérifier les logs après l’essai.
 
-1. Exporter les inscriptions Leads en CSV et sauvegarder la base. Retirer d’abord la notification du formulaire et
-   désactiver le formulaire dans le backend.
-2. Depuis le projet, retirer les paquets ajoutés :
+## Retour arrière complet
+
+1. Désactiver le formulaire et retirer sa notification du backend. Exporter les inscriptions Leads en CSV, puis
+   mettre le site en maintenance.
+2. Restaurer la base enregistrée avant déploiement (cette opération supprime les changements de base intervenus
+   depuis la sauvegarde) :
 
 ```sh
-composer remove terminal42/notification_center terminal42/contao-leads sprain/swiss-qr-bill fpdf/fpdf
+cd <racine-du-projet-contao>
+mysql --user=<utilisateur-bdd> --password <base-de-donnees> < <repertoire-sauvegarde>/jeunesse-avant.sql
 ```
 
-3. Supprimer `src/BaladeGourmande/`, `config/config.yaml` et la ligne `/app/` ajoutée dans `.gitignore` si elle
-   n’est plus nécessaire. Ne pas supprimer `config/config.yml` : `config/config.yaml` ne faisait que l’importer.
-4. Recompiler et vider le cache :
+La commande demande le mot de passe de manière interactive. Restaurer aussi les fichiers du site depuis
+`jeunesse-fichiers-avant.tar.gz` si d’autres fichiers suivis ont été modifiés.
+
+3. Supprimer le code et la configuration propres à cette fonctionnalité :
 
 ```sh
+rm -rf src/BaladeGourmande
+rm -f src/Resources/contao/config/config.php config/config.yaml
+```
+
+Ne pas supprimer `src/Resources/contao/config` ni `config/config.yml` s’ils contiennent d’autres fichiers; le premier
+ne doit être retiré que s’il est vide, et `config/config.yaml` ne faisait qu’importer le second.
+
+4. Depuis la racine du projet, retirer les paquets installés puis recompiler et vider le cache :
+
+```sh
+composer remove terminal42/notification_center terminal42/contao-leads sprain/swiss-qr-bill fpdf/fpdf --with-dependencies
 php vendor/bin/contao-setup
 php vendor/bin/contao-console cache:clear --env=prod
 ```
 
-5. Supprimer les enregistrements de formulaire, notification et export dans le backend uniquement après avoir
-   sauvegardé les données. Ne pas supprimer manuellement les tables Leads sans validation et sauvegarde de Cobalt.
-6. Pour l’environnement local uniquement, retirer `MAILER_DSN` de `.env.local`; arrêter le conteneur Mailpit si
-   souhaité :
-
-```sh
-docker stop jeunesse-gruyeres-mailpit
-docker rm jeunesse-gruyeres-mailpit
-```
+5. Vérifier que le site fonctionne, que les paquets ne sont plus installés et que la page de formulaire a disparu.
+   Ne pas supprimer manuellement les tables Leads ni les données restaurées depuis la sauvegarde.
