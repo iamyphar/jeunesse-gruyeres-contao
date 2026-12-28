@@ -28,15 +28,18 @@ final class RegistrationNotificationListener
     private const CHILDREN_FIELD = 'bg_children';
     private const ADULTS_TOKEN = 'form_bg_adults';
     private const CHILDREN_TOKEN = 'form_bg_children';
+    private const QR_BILL_TOKEN = 'form_qr_bill_pdf';
 
     /**
      * Creates the hook listener.
      *
      * @param RegistrationPaymentService $paymentService Registration payment service.
+     * @param QrBillPdfService $qrBillPdfService QR-bill PDF generator.
      * @param LoggerInterface $logger Contao application logger.
      */
     public function __construct(
         private RegistrationPaymentService $paymentService,
+        private QrBillPdfService $qrBillPdfService,
         private LoggerInterface $logger
     ) {
     }
@@ -101,6 +104,8 @@ final class RegistrationNotificationListener
 
             return false;
         }
+
+        $tokens[self::QR_BILL_TOKEN] = $this->qrBillPdfService->createQrBillPdf($tokens) ?? '';
 
         return true;
     }

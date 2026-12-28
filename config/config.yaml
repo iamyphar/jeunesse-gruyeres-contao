@@ -12,6 +12,11 @@ parameters:
     balade_gourmande.max_participants: 15
     balade_gourmande.payee_iban: 'A_DEFINIR'
     balade_gourmande.payee_name: 'A_DEFINIR'
+    balade_gourmande.payee_street: 'A_DEFINIR'
+    balade_gourmande.payee_house_number: 'A_DEFINIR'
+    balade_gourmande.payee_postal_code: 'A_DEFINIR'
+    balade_gourmande.payee_locality: 'A_DEFINIR'
+    balade_gourmande.payee_country: 'CH'
     balade_gourmande.twint_link: 'A_DEFINIR'
     balade_gourmande.sender_email: 'A_DEFINIR'
     balade_gourmande.youth_email: 'A_DEFINIR'
