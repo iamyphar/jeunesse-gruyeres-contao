@@ -29,6 +29,7 @@ final class RegistrationNotificationListener
     private const ADULTS_TOKEN = 'form_bg_adults';
     private const CHILDREN_TOKEN = 'form_bg_children';
     private const QR_BILL_TOKEN = 'form_qr_bill_pdf';
+    private const PDF_AVAILABLE_TOKEN = 'payment_pdf_available';
 
     /**
      * Creates the hook listener.
@@ -105,7 +106,9 @@ final class RegistrationNotificationListener
             return false;
         }
 
-        $tokens[self::QR_BILL_TOKEN] = $this->qrBillPdfService->createQrBillPdf($tokens) ?? '';
+        $pdfPath = $this->qrBillPdfService->createQrBillPdf($tokens);
+        $tokens[self::QR_BILL_TOKEN] = $pdfPath ?? '';
+        $tokens[self::PDF_AVAILABLE_TOKEN] = $pdfPath !== null;
 
         return true;
     }

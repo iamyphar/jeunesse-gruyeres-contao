@@ -28,7 +28,14 @@ final class RegistrationPaymentService
     private const CHILDREN_TOKEN = 'form_bg_children';
     private const FIRST_NAME_TOKEN = 'form_bg_firstname';
     private const LAST_NAME_TOKEN = 'form_bg_lastname';
+    private const EMAIL_TOKEN = 'form_bg_email';
+    private const PHONE_TOKEN = 'form_bg_phone';
+    private const PAYMENT_METHOD_TOKEN = 'form_bg_payment_method';
     private const SLOT_TOKEN = 'form_bg_slot';
+    private const PAYMENT_METHOD_TWINT = 'twint';
+    private const PAYMENT_METHOD_BANK_TRANSFER = 'bank_transfer';
+    private const PAYMENT_METHOD_TWINT_LABEL = 'Twint';
+    private const PAYMENT_METHOD_BANK_TRANSFER_LABEL = 'Bulletin de versement';
 
     /**
      * Creates the payment service.
@@ -118,27 +125,52 @@ final class RegistrationPaymentService
         $details = $this->createPaymentDetails($tokens);
         $amount = $this->formatAmount($details['amount']);
         $message = $details['message'];
+        $paymentMethod = $this->getPaymentMethod($tokens);
+        $adultPrice = $this->formatAmount(
+            $this->getIntegerParameter('balade_gourmande.price_adult_chf')
+        );
+        $childPrice = $this->formatAmount(
+            $this->getIntegerParameter('balade_gourmande.price_child_chf')
+        );
+        $senderEmail = $this->getParameterString('balade_gourmande.sender_email');
+        $youthEmail = $this->getParameterString('balade_gourmande.youth_email');
 
         return [
             'form_payment_total' => $amount,
             'form_payment_message' => $message,
-            'form_payment_instructions' => $this->buildPaymentInstructions($amount, $message),
-            'form_sender_email' => $this->getParameterString('balade_gourmande.sender_email'),
-            'form_youth_email' => $this->getParameterString('balade_gourmande.youth_email'),
+            'form_payment_instructions' => $this->buildPaymentInstructions($amount, $message, $paymentMethod),
+            'form_sender_email' => $senderEmail,
+            'form_youth_email' => $youthEmail,
+            'form_firstname' => $this->escapeHtml($this->getRequiredToken($tokens, self::FIRST_NAME_TOKEN)),
+            'form_lastname' => $this->escapeHtml($this->getRequiredToken($tokens, self::LAST_NAME_TOKEN)),
+            'form_email' => $this->escapeHtml($this->getRequiredToken($tokens, self::EMAIL_TOKEN)),
+            'form_phone' => $this->escapeHtml($this->getRequiredToken($tokens, self::PHONE_TOKEN)),
+            'form_slot' => $this->escapeHtml($this->getRequiredToken($tokens, self::SLOT_TOKEN)),
+            'form_adults' => (string) $details['adults'],
+            'form_children' => (string) $details['children'],
+            'form_payment_method' => $paymentMethod,
+            'total_amount' => $amount,
+            'twint_instructions' => $this->buildTwintHtmlInstructions($amount),
+            'payment_iban' => $this->escapeHtml($this->getParameterString('balade_gourmande.payee_iban')),
+            'payment_beneficiary' => $this->buildHtmlBeneficiary(),
+            'payment_message' => $this->escapeHtml($message),
+            'contact_email' => $this->escapeHtml($youthEmail),
+            'price_adult' => $adultPrice,
+            'price_child' => $childPrice,
         ];
     }
 
     /**
-     * Builds fallback Twint and bank-transfer instructions.
+     * Builds payment instructions for the selected payment method.
      *
      * @param string $amount Formatted amount.
      * @param string $message Payment message.
+     * @param string $paymentMethod Selected payment method.
      *
      * @return string Payment instructions.
      */
-    private function buildPaymentInstructions(string $amount, string $message): string
+    private function buildPaymentInstructions(string $amount, string $message, string $paymentMethod): string
     {
-        $twintLink = $this->getParameterString('balade_gourmande.twint_link');
         $adultPrice = $this->formatAmount(
             $this->getIntegerParameter('balade_gourmande.price_adult_chf')
         );
@@ -146,23 +178,133 @@ final class RegistrationPaymentService
             $this->getIntegerParameter('balade_gourmande.price_child_chf')
         );
         $childAgeLimit = $this->getIntegerParameter('balade_gourmande.child_age_limit');
-        $twintInstructions = $this->isPlaceholder($twintLink)
-            ? sprintf('Twint : aucun lien/QR configuré; saisissez manuellement %s dans Twint.', $amount)
-            : sprintf('Twint : %s — montant à payer : %s.', $twintLink, $amount);
-
-        return sprintf(
-            "%s\nTotal : %s\nTarifs : %s par adulte; %s pour les moins de %d ans."
-                . "\nVirement bancaire :\nIBAN : %s\nBénéficiaire : %s\nMontant : %s\nMessage : %s",
-            $twintInstructions,
-            $amount,
+        $tariffs = sprintf(
+            'Tarifs : %s par adulte; %s pour les moins de %d ans.',
             $adultPrice,
             $childPrice,
-            $childAgeLimit,
+            $childAgeLimit
+        );
+
+        if ($paymentMethod === self::PAYMENT_METHOD_TWINT) {
+            return sprintf("%s\nMontant à payer : %s\n%s", $this->buildTwintInstructions($amount), $amount, $tariffs);
+        }
+
+        return sprintf(
+            "Le bulletin QR est joint si sa génération a abouti.\n"
+                . "Virement bancaire :\nIBAN : %s\nBénéficiaire : %s\nMontant : %s\nMessage : %s\n%s",
             $this->getParameterString('balade_gourmande.payee_iban'),
             $this->getParameterString('balade_gourmande.payee_name'),
             $amount,
-            $message
+            $message,
+            $tariffs
         );
+    }
+
+    /**
+     * Builds the configured Twint instruction for plain-text content.
+     *
+     * @param string $amount Formatted amount.
+     *
+     * @return string Twint instruction.
+     */
+    private function buildTwintInstructions(string $amount): string
+    {
+        $twintLink = $this->getParameterString('balade_gourmande.twint_link');
+
+        if ($this->isPlaceholder($twintLink)) {
+            return sprintf('Aucun lien ou QR Twint n’est configuré; saisissez manuellement %s dans Twint.', $amount);
+        }
+
+        return sprintf('Twint : %s — montant à payer : %s.', $twintLink, $amount);
+    }
+
+    /**
+     * Builds Twint instructions as safe HTML for the participant template.
+     *
+     * @param string $amount Formatted amount.
+     *
+     * @return string Twint instruction markup.
+     */
+    private function buildTwintHtmlInstructions(string $amount): string
+    {
+        $twintLink = $this->getParameterString('balade_gourmande.twint_link');
+
+        if ($this->isPlaceholder($twintLink)) {
+            return $this->escapeHtml($this->buildTwintInstructions($amount));
+        }
+
+        return sprintf(
+            '<a href="%s">Ouvrir Twint</a> — montant à payer : %s.',
+            $this->escapeHtml($twintLink),
+            $this->escapeHtml($amount)
+        );
+    }
+
+    /**
+     * Formats the configured beneficiary details as safe HTML.
+     *
+     * @return string Beneficiary name and postal address.
+     */
+    private function buildHtmlBeneficiary(): string
+    {
+        $street = trim(sprintf(
+            '%s %s',
+            $this->getParameterString('balade_gourmande.payee_street'),
+            $this->getParameterString('balade_gourmande.payee_house_number')
+        ));
+        $locality = trim(sprintf(
+            '%s %s',
+            $this->getParameterString('balade_gourmande.payee_postal_code'),
+            $this->getParameterString('balade_gourmande.payee_locality')
+        ));
+
+        return implode('<br>', array_map(
+            fn (string $value): string => $this->escapeHtml($value),
+            [
+                $this->getParameterString('balade_gourmande.payee_name'),
+                $street,
+                $locality,
+                $this->getParameterString('balade_gourmande.payee_country'),
+            ]
+        ));
+    }
+
+    /**
+     * Reads and validates the selected payment method.
+     *
+     * @param array<string, mixed> $tokens Notification Center tokens.
+     *
+     * @return string Supported payment method.
+     */
+    private function getPaymentMethod(array $tokens): string
+    {
+        $paymentMethod = $this->getRequiredToken($tokens, self::PAYMENT_METHOD_TOKEN);
+
+        if (in_array($paymentMethod, [self::PAYMENT_METHOD_TWINT, self::PAYMENT_METHOD_TWINT_LABEL], true)) {
+            return self::PAYMENT_METHOD_TWINT;
+        }
+
+        if (in_array(
+            $paymentMethod,
+            [self::PAYMENT_METHOD_BANK_TRANSFER, self::PAYMENT_METHOD_BANK_TRANSFER_LABEL],
+            true
+        )) {
+            return self::PAYMENT_METHOD_BANK_TRANSFER;
+        }
+
+        throw new InvalidArgumentException('Le mode de paiement sélectionné est invalide.');
+    }
+
+    /**
+     * Escapes a value for insertion into HTML e-mail content.
+     *
+     * @param string $value Value to escape.
+     *
+     * @return string HTML-escaped value.
+     */
+    private function escapeHtml(string $value): string
+    {
+        return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 
     /**
