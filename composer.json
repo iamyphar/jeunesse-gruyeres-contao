@@ -12,7 +12,10 @@
         "contao/manager-bundle": "4.13.*",
         "contao/news-bundle": "^4.13",
         "contao/newsletter-bundle": "^4.13",
-        "formatz/fz-hosting-contao-bundle": "^1.6"
+        "formatz/fz-hosting-contao-bundle": "^1.6",
+        "terminal42/notification_center": "~1.6.18",
+        "terminal42/contao-leads": "^1.4.33",
+        "sprain/swiss-qr-bill": "^3.3"
     },
     "conflict": {
         "contao-components/installer": "<1.3"
